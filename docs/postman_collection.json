@@ -1,0 +1,87 @@
+{
+    "info": {
+        "name": "Vuln Lab API",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1 - GET my user (token-ali, id 1)",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer token-ali"
+                    }
+                ],
+                "url": "http://127.0.0.1:5000/users/1"
+            }
+        },
+        {
+            "name": "2 - GET other user (BOLA test, id 2)",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer token-ali"
+                    }
+                ],
+                "url": "http://127.0.0.1:5000/users/2"
+            }
+        },
+        {
+            "name": "3 - GET user without token (expect 401)",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://127.0.0.1:5000/users/1"
+            }
+        },
+        {
+            "name": "4 - GET /admin/users without token",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://127.0.0.1:5000/admin/users"
+            }
+        },
+        {
+            "name": "5 - PUT mass assignment (role=admin)",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer token-ali"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "url": "http://127.0.0.1:5000/users/1",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\"role\": \"admin\"}"
+                }
+            }
+        },
+        {
+            "name": "6 - GET /debug",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://127.0.0.1:5000/debug"
+            }
+        },
+        {
+            "name": "7 - GET /public/items (size, no rate limit)",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://127.0.0.1:5000/public/items"
+            }
+        }
+    ]
+}

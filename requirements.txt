@@ -1,0 +1,6 @@
+requests
+pyyaml
+flask
+streamlit
+pandas
+fpdf2

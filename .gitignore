@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Virtual environment (كل مكتبات المشروع بتتثبت جوّاه، مش بتترفع)
+venv/
+.venv/
+env/
+ENV/
+
+# قاعدة البيانات المحلية وسجل السكانات
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+scan_history.db
+
+# مخرجات السكان (PDF / SARIF)
+scan_*.pdf
+scan_*.sarif
+
+# أسرار وإعدادات محلية
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+api_keys.txt
+
+# نظام التشغيل والمحرر
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
