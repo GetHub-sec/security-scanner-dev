@@ -1,0 +1,120 @@
+name: API security scan
+
+# Runs the scanner against the bundled vulnerable API on every push and pull request,
+# then uploads the findings as SARIF so they appear in the repository's Security tab.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+env:
+  PYTHONUNBUFFERED: "1"
+  TARGET_URL: http://127.0.0.1:5000
+
+jobs:
+  scan:
+    name: Scan the demo API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start the vulnerable test API on port 5000
+        run: |
+          nohup python vuln_app.py > vuln_app.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$TARGET_URL/debug" > /dev/null; then
+              echo "target answered after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the test API never answered on port 5000"
+          cat vuln_app.log
+          exit 1
+
+      - name: Run the scanner and write scan.sarif
+        run: |
+          python - <<'PY'
+          import sys
+          import time
+
+          from core.pipeline import scan
+          from db import database as db
+          from report.sarif import make_sarif
+
+          SPEC = "openapi.json"
+          TARGET_LABEL = "CI - vulnerable demo (port 5000)"
+          CFG = {"token_a": "token-ali", "own_id": 1, "other_id": 2}
+
+
+          def progress(stage, name, *rest):
+              if stage == "start":
+                  print("running " + str(name), flush=True)
+              elif stage == "done":
+                  count = rest[2] if len(rest) > 2 else "?"
+                  print("  " + str(name) + " -> " + str(count) + " finding(s)", flush=True)
+
+
+          db.init()
+          findings = scan(SPEC, CFG, False, progress=progress)
+          scan_id = db.save_scan(TARGET_LABEL, findings)
+          rows = db.get_findings(scan_id)
+          meta = {"id": scan_id, "target": TARGET_LABEL,
+                  "created_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+          with open("scan.sarif", "w", encoding="utf-8") as handle:
+              handle.write(make_sarif(meta, rows, SPEC))
+
+          print("scan #%s: %d findings written to scan.sarif" % (scan_id, len(rows)))
+          if not rows:
+              sys.exit("no findings were produced - the target did not answer, see vuln_app.log")
+          PY
+
+      - name: Show the SARIF summary
+        if: always() && hashFiles('scan.sarif') != ''
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("scan.sarif", encoding="utf-8"))
+          run = data["runs"][0]
+          print("tool:", run["tool"]["driver"]["name"], run["tool"]["driver"]["version"])
+          print("results:", len(run["results"]))
+          for item in run["results"]:
+              print(" -", item["level"], item["ruleId"], item["message"]["text"][:90])
+          PY
+
+      - name: Upload SARIF to the Security tab
+        if: always() && hashFiles('scan.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: scan.sarif
+          category: api-security-scanner
+
+      - name: Keep the SARIF file and the target log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-output
+          path: |
+            scan.sarif
+            vuln_app.log
+          if-no-files-found: warn
